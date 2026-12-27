@@ -1,0 +1,10 @@
+.venv/
+out/
+yayin/
+yayin.zip
+.DS_Store
+# notes for the people working on it, with paths of one computer
+DEVAM.md
+YAYIN.md
+YAPILANLAR.md
+ceviri-okuma/

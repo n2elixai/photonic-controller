@@ -1,0 +1,24 @@
+:root{--bg:#f6f8fb;--panel:#fff;--ink:#16202f;--dim:#5b687c;--line:#d8dfe9;--acc:#1d5fd1;--si:#c3cedd;--metal:#e0a030;--bad:#b42318;--good:#1a7f4b}
+[data-theme=dark]{--bg:#0b101a;--panel:#121a28;--ink:#e6ecf6;--dim:#93a1b7;--line:#263247;--acc:#5b9bff;--si:#2b3a53;--metal:#b9801f;--bad:#ff8a7a;--good:#5fd39a}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}.tag{color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gap{flex:1}header button,header b{white-space:nowrap}nav{display:flex;gap:4px;margin-inline-start:16px}
+button,select,input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 11px}button{cursor:pointer}button:hover{border-color:var(--acc)}button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}[data-theme=dark] button[aria-pressed=true]{color:#0b101a}:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+main[hidden]{display:none!important}nav .apart{margin-inline-start:10px}main{flex:1;display:grid;grid-template-columns:236px minmax(0,1fr) 316px;min-height:0}aside{background:var(--panel);padding:12px 14px;overflow:auto}.left{border-inline-end:1px solid var(--line)}.right{border-inline-start:1px solid var(--line)}
+h2{font-size:13px;margin:16px 0 8px}h2:first-child{margin-top:0}select{width:100%}.params label{display:grid;grid-template-columns:minmax(0,1fr) 78px 30px;hyphens:auto;overflow-wrap:anywhere;gap:6px;align-items:center;margin-top:7px}.params input{width:100%;padding:3px 6px;text-align:end}.params span:last-child{color:var(--dim)}
+#layers label{display:flex;gap:8px;align-items:center;margin:5px 0}.sw{width:14px;height:14px;border-radius:3px}ul{list-style:none;margin:0;padding:0}li{margin:5px 0;padding-inline-start:18px;position:relative}li:before{content:"✓";position:absolute;inset-inline-start:0;color:var(--good)}li.bad:before{content:"✕";color:var(--bad)}li.note:before{content:"i";color:var(--dim)}
+.stage{display:flex;flex-direction:column;min-width:0}.bar{display:flex;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line);min-height:46px;flex-wrap:wrap}.bar label{display:flex;gap:6px;align-items:center}.bar input[type=range]{padding:0;width:120px}
+.view{flex:1;position:relative;min-height:0;overflow:hidden}.view>*{position:absolute;inset:0;width:100%;height:100%}.view [hidden]{display:none!important}#over{touch-action:none}.error{margin:0;display:grid;place-items:center;height:100%;padding:40px;text-align:center;font-size:16px;color:var(--bad);background:var(--bg)}
+.status{padding:6px 12px;border-top:1px solid var(--line);color:var(--dim);min-height:33px;font-variant-numeric:tabular-nums}
+#chart{width:100%;height:210px;display:block}#legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--dim)}#legend i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-inline-end:5px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:4px 0;border-bottom:1px solid var(--line);text-align:end;font-weight:400}td:first-child,th:first-child{text-align:start}th{color:var(--dim)}#info p{color:var(--dim)}
+#scheme{--l:var(--ink)}#scheme .body{fill:var(--panel);stroke:var(--ink);stroke-width:1.4}#scheme .lead,#scheme .ink{fill:none;stroke:var(--ink);stroke-width:1.4}#scheme .ray{fill:none;stroke:var(--acc);stroke-width:1.4}#scheme .wire{fill:none;stroke:var(--acc);stroke-width:2}#scheme text{fill:var(--ink);font:12px system-ui;text-anchor:middle}
+@media (max-width:1150px){main{grid-template-columns:216px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 270px}.left{grid-row:1/3}.right{border-inline-start:0;border-top:1px solid var(--line)}#chart{height:150px}}
+/* drawings and code run left to right in every language; a value is ordered by its own letters */
+canvas,svg,textarea,input[type=number]{direction:ltr}td,output{unicode-bidi:plaintext}#lang{width:auto}[lang=ar] body,[lang=hi] body,[lang=bn] body{line-height:1.6}
+[dir=rtl] :is(td,th){text-align:left}[dir=rtl] :is(td,th):first-child{text-align:right}
+/* index.html is written in Turkish: hidden until app/main.js has put in the words (it sets dir), at most 3 s */
+@keyframes show { to { visibility: visible } }
+html:not([dir]) body { visibility: hidden; animation: show 0s 3s forwards }
+.lic{color:var(--dim);font-size:12px;margin:18px 0 6px}.lic b{font-weight:400}.lic a{color:inherit}
+html[lang=tr] .ai{display:none}
+input[type=number]{-moz-appearance:textfield} /* Firefox: the arrows covered the last digit */
