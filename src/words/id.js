@@ -292,6 +292,7 @@ export default {
   "Zaman": "Waktu",
   "Ayarlar": "Pengaturan",
   "Dil": "Bahasa",
+  "OpPhLab ana sayfası": "Beranda OpPhLab",
   "Açık veya koyu görünüm": "Tampilan terang atau gelap",
   "Örnek devre": "Contoh rangkaian",
   "Hazır program": "Program siap pakai",

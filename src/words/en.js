@@ -292,6 +292,7 @@ export default {
   "Zaman": "Time",
   "Ayarlar": "Settings",
   "Dil": "Language",
+  "OpPhLab ana sayfası": "OpPhLab home page",
   "Açık veya koyu görünüm": "Light or dark appearance",
   "Örnek devre": "Example circuit",
   "Hazır program": "Ready program",

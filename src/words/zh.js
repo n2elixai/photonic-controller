@@ -292,6 +292,7 @@ export default {
   "Zaman": "时间",
   "Ayarlar": "设置",
   "Dil": "语言",
+  "OpPhLab ana sayfası": "OpPhLab 主页",
   "Açık veya koyu görünüm": "浅色或深色外观",
   "Örnek devre": "示例光路",
   "Hazır program": "现成程序",

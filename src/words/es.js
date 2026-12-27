@@ -292,6 +292,7 @@ export default {
   "Zaman": "Tiempo",
   "Ayarlar": "Ajustes",
   "Dil": "Idioma",
+  "OpPhLab ana sayfası": "Página principal de OpPhLab",
   "Açık veya koyu görünüm": "Apariencia clara u oscura",
   "Örnek devre": "Circuito de ejemplo",
   "Hazır program": "Programa predefinido",
