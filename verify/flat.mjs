@@ -1,0 +1,7 @@
+// The flat solver against the 3D design value and against itself on a finer grid. CPU, no graphics card.
+import { coupler } from '../src/device.js'; import { setup, cpu, readout, fresh } from '../src/flat.js';
+const run = (k, dx, ins) => { const c = fresh(coupler(k)), g = setup(c, { dx, ins }), s = cpu(g), t = Date.now(); s.run(g.steps); const a = s.H.slice(); s.run(g.per / 4); const r = readout(g, a, s.H.slice()); s.run(g.per * 40 - g.per / 4); const b = s.H.slice(); s.run(g.per / 4); const r2 = readout(g, b, s.H); return { g, r, drift: Math.abs(r2.top - r.top) + Math.abs(r2.bottom - r.bottom), t: (Date.now() - t) / 1000 }; };
+const f = x => (x * 100).toFixed(2); // one case per process, so that they can run side by side: node verify/flat.mjs K DX [PHASE of the second input]
+const [k, dx, ph] = process.argv.slice(2).map(Number);
+if (ph === undefined) { const { g, r, drift, t } = run(k, dx); console.log(`k ${k} dx ${dx} grid ${g.nx}x${g.ny} steps ${g.steps} gap ${g.c.gap} ls ${g.c.ls.toFixed(2)} | through ${f(r.top)} % across ${f(r.bottom)} % back ${f(r.backTop)} ${f(r.backBottom)} | change after 40 periods ${f(drift)} | ${t.toFixed(0)} s`); }
+else { const a = ph * Math.PI / 180, { r } = run(k, dx, [[Math.SQRT1_2, 0], [Math.SQRT1_2 * Math.cos(a), Math.SQRT1_2 * Math.sin(a)]]); console.log(`k ${k} dx ${dx} two inputs, bottom ahead by ${ph} deg: top ${f(r.top)} bottom ${f(r.bottom)}  (ideal ${f((1 + Math.sin(a)) / 2)} ${f((1 - Math.sin(a)) / 2)})`); }
