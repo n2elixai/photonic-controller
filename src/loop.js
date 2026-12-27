@@ -1,0 +1,77 @@
+// Closed loop: chip (ring or Mach-Zehnder, see chips.js) -> photodiode, phototransistor or LDR -> amplifier -> ADC -> user program -> DAC -> heater -> chip. Time in us, temperature in K, volts.
+// Light settles on the chip within about 20 ps, the heater needs microseconds: the light is therefore always taken as settled.
+import { tx } from './lang.js'; import { laps } from './ring.js'; import { DETECTORS } from './detectors.js'; import { Self } from './self.js'; import { acquired, ceiling, supply } from './electronics.js'; import { Bed } from './free.js'; import { flat, ramp, square } from './live.js';
+const DT = 0.25, KB = 1.380649e-23, Q = 1.602176634e-19;
+/** Published values, but from different devices: no single chip has them all. These are the ones of the ring; gain = driver between DAC and heater.
+ * abits, dbits: ADC and DAC; rs: kOhm before the ADC; vs: supply of the driver, V (null: the usual one for its gain). own: { id, tia, adc, dac, drv }, circuits changed by the user (free.js); a new id when one changes. These and rf, bw, gain are the values of the circuits in electronics.js.
+ * dndt: of the effective index, computed (verify/thermal.mjs). rth = 100 pm/mW divided by the 71.7 pm/K that follow from dndt. */
+export const DEFAULTS = { lam: 1550, power: 0.1, det: 'pd', rf: 30, bw: 1, vdd: 3.3, abits: 12, dbits: 12, rs: 1, vs: null, own: null, period: 10, delay: 2, gain: 1, rh: 0.45, rth: 1.395, tau: 5, dndt: 1.94e-4, amb: 0, self: 1, noise: true, seed: 1 };
+export const LIMITS = { lam: [1540, 1560], power: [0.001, 1], rf: [0.5, 500], bw: [0.05, 5], abits: [4, 12], dbits: [4, 12], rs: [0.1, 100], gain: [1, 6], vs: [3.3, 24], period: [2, 500], amb: [-8, 8], tau: [0.5, 100], leak: [0, 1], self: [0, 1], apart: [12, 64], sapma: [0, 1], no: [1, 9999] };
+/** Power at the two outputs against the phase added by the heater, from wave() or ringWave(). 1 = laser power on the chip; drop = the output with the sensor. */
+export function response(light) {
+  if (!light.r) { const [t, d] = light.ends.map(e => phi => { let x = 0, y = 0; for (const { a, ph, h } of e) { const c = Math.cos(ph - phi * h), s = Math.sin(ph - phi * h); x += a[0] * c - a[1] * s; y += a[0] * s + a[1] * c; } return x * x + y * y; }); return phi => ({ thru: t(phi), drop: d(phi), gain: 0 }); }
+  const f = ringPort(light); return Object.assign((phi, more) => { const o = f(phi, more), [x, y] = o.field; return { thru: x * x + y * y, drop: o.drop, gain: o.gain }; }, { inner: light.inner });
+}
+/** One ring with its two guides: field at the through end, power at the other, gain in the ring. more: power lost on one lap besides the usual loss. */
+export function ringPort(light) {
+  const v = q => [q.a[0] * Math.cos(q.ph) - q.a[1] * Math.sin(q.ph), q.a[0] * Math.sin(q.ph) + q.a[1] * Math.cos(q.ph)], [[p, s], [, d]] = light.ends.map(e => e.map(v)), turn = (z, f) => { const c = Math.cos(f), n = Math.sin(f); return [z[0] * c + z[1] * n, z[1] * c - z[0] * n]; };
+  return (phi, more = 0) => { const q = Math.exp(-more / 4), z = turn(light.r, phi), [a, b] = laps([z[0] * q * q, z[1] * q * q], light.lap, Infinity), t = turn(s, phi).map(v => v * q * q), g = a * a + b * b; return { field: [p[0] + t[0] * a - t[1] * b, p[1] + t[0] * b + t[1] * a], drop: (d[0] ** 2 + d[1] ** 2) * q * q * g, gain: g }; };
+}
+/** Phase per kelvin of a guide. L in um, lam in nm. */
+export const phasePerK = (L, lam, dndt) => 2 * Math.PI * L * dndt / (lam / 1000);
+const seen = (s, p) => ({ warm: s.warm, cold: s.index / p.dndt, power: s.P * 1e3 });
+export class Loop {
+  /** resp: phase of each heater -> light. L = length under a heater; La = length that turns the ambient temperature into phase (Mach-Zehnder: heated arm minus the other). channels: number of heaters (DAC) and sensors (ADC); everything per channel is a list. mix: heat that reaches other guides, from leakage(); p.leak scales it. bias: phase of each ring from fabrication, always there. */
+  constructor(resp, L, o = {}, La = L, { heaters = 1, sensors = 1 } = {}, mix = null, bias = null) { this.mix = mix; this.bias = bias; this.p = { input: 0, leak: 1, ...DEFAULTS, ...o }; this.L = L; this.La = La; this.nh = heaters; this.ns = sensors; this.resp = resp; this.code = ''; this.reset(); }
+  reset() { const z = n => Array(n).fill(0); this.t = 0; this.heats = z(this.nh); this.owns = this.heats.map(() => new Self()); this.warm = this.heats.map(() => z(this.nh)); this.vhs = z(this.nh); this.nexts = Array(this.nh).fill(null); this.codes = z(this.nh); this.heads = z(this.nh); /* voltage at the heaters */ this.measure(true); this.phis = z(this.nh); this.lights = z(this.ns); this.sigs = null; this.curs = z(this.ns); this.held = z(this.ns); /* left on the capacitor of the ADC */ this.tick = 0; this.rand = this.p.seed >>> 0 || 1; this.log = []; this.error = null; this.optics(); this.vts = this.curs.map((_, i) => this.target(i)); this.hiss = z(this.ns); /* noise at the input of an ADC circuit of the user */ this.took = this.vts.map(() => false); this.start(); if (!this.mine.drv) this.heads = this.vhs.map(v => this.drive(v)); this.fresh(); this.band = this.sum(); this.fresh(); }
+  get own() { return this.owns[0]; }
+  // first channel, for chips with one heater and one sensor
+  get heat() { return this.heats[0]; } get vh() { return this.vhs[0]; } set vh(v) { this.vhs[0] = v; } get phi() { return this.phis[0]; } get sig() { return this.sigs[0]; } get cur() { return this.curs[0]; } get vt() { return this.vts[0]; }
+  /** dt > 0: the light in a ring also has dt us to act on the ring itself, see self.js. p.self scales the light that does so. */
+  optics(dt = 0) {
+    const p = this.p, k = phasePerK(1, p.lam, p.dndt), d = this.det = DETECTORS[p.det]; for (let i = 0; i < this.nh; i++) { let len = this.L * this.heats[i] + this.La * p.amb; if (this.mix) for (let j = 0; j < this.nh; j++) len += p.leak * this.mix.len[i][j] * this.warm[i][j]; this.phis[i] = k * len + (this.bias?.[i] ?? 0); } if (this.resp.ring && p.self) { const a = [this.L, p.lam, p.dndt]; this.owns.forEach((s, i) => { if (dt) s.step(this.resp.ring(i, this.out.into[i]), this.phis[i], p.power * 1e-3 * p.self, dt, ...a); this.phis[i] += s.phase(...a); }); this.out = this.resp.at(this.phis, this.owns.map(s => s.loss(this.L))); } else if (this.resp.inner && p.self) { const s = this.own, a = [this.L, p.lam, p.dndt]; if (dt) s.step(this.resp, this.phis[0], p.power * 1e-3 * p.self, dt, ...a); this.phis[0] += s.phase(...a); this.out = this.resp(this.phis[0], s.loss(this.L)); } else this.out = this.resp(...this.phis); const w = this.out.power ?? [this.out.drop];
+    for (let i = 0; i < this.ns; i++) this.lights[i] = d.photo(p.power * 1e-3 * w[i]); if (!d.tau || !this.sigs) this.sigs = [...this.lights]; for (let i = 0; i < this.ns; i++) this.curs[i] = this.sigs[i] + d.dark; // an LDR follows the light slowly, see run()
+  }
+  /** Circuits changed by the user, one running copy for each channel; one that cannot be solved is left out and named in `bad`. They start without light and at 0 V. */
+  measure(again = false) {
+    const o = this.p.own, { vdd, rh, gain, vs } = this.p; if (!again && this.ownId === o?.id && this.ownVs === vs) return; this.ownId = o?.id; this.ownVs = vs; const c = { vdd, rh, vs: vs ?? supply(gain, vdd, rh) }, had = this.mine; this.mine = {}; this.bad = [];
+    for (const k of ['tia', 'adc', 'dac', 'drv']) if (o?.[k]) try { this.mine[k] = Array.from({ length: k === 'tia' || k === 'adc' ? this.ns : this.nh }, () => { const b = new Bed(k, o[k], c), l = b.live(0); l.put = x => b.put(x); l.bits = b.bits; if (k === 'tia') this.ohms = Math.max(1, Math.abs(b.dc(5e-5) - b.dc(0)) / 5e-5); b.put(0); return l; }); } catch { this.bad.push(k); }
+    this.mine.dac?.forEach((d, i) => d.put(this.codes[i])); if (had?.dac && !this.mine.dac) this.vhs = this.codes.map(q => q / (2 ** this.p.dbits - 1) * vdd);
+  }
+  /** Runs f; if the circuit cannot be solved any more it is left out from here on. */
+  guard(k, f) { try { return f(); } catch { delete this.mine[k]; this.bad = [...this.bad, k]; return null; } }
+  /** Lowest and highest value since the last call of the program, and the power in the heaters. */
+  fresh() { const z = (l) => l.map(v => [v, v]); this.now = { adc: z(this.vts), dac: z(this.vhs), volts: z(this.heads) }; this.mean = this.heads.map(() => 0); this.beats = 0; }
+  see(k, i, w) { const q = this.now[k][i]; for (const v of w.v) { if (v < q[0]) q[0] = v; if (v > q[1]) q[1] = v; } }
+  sum() { return { ...this.now, mw: this.mean.map((m, i) => (this.beats ? m / this.beats : this.heads[i] ** 2) / this.p.rh) }; }
+  target(i = 0) { if (this.mine.tia) return this.mine.tia[i].out; return Math.min(this.p.vdd, this.curs[i] * this.p.rf * 1e3); } // the amplifier cannot go above its supply
+  uniform() { this.rand = (Math.imul(this.rand, 1664525) + 1013904223) >>> 0; return (this.rand + 0.5) / 4294967296; }
+  gauss() { return Math.sqrt(-2 * Math.log(this.uniform())) * Math.cos(2 * Math.PI * this.uniform()); }
+  /** RMS noise at the amplifier output: shot noise (or the resistance of an LDR) and the resistor, over the noise bandwidth of one pole. */
+  noise(i = 0) { const p = this.p, r = this.mine.tia ? this.ohms : p.rf * 1e3; return r * Math.sqrt(((this.det.shot ? 2 * Q * this.curs[i] : 4 * KB * 300 / this.det.ohm) + 4 * KB * 300 / r) * p.bw * 1e6 * Math.PI / 2); }
+  /** Voltage at the heater: the driver cannot go above its own supply. */
+  drive(v) { const { gain, rh, vs, vdd } = this.p, key = gain + '/' + rh + '/' + vs; if (this.topOf !== key) { this.topOf = key; this.top = ceiling(vs ?? supply(gain, vdd, rh), gain, rh); } return Math.min(v * gain, this.top); }
+  quant(v, bits = this.p.abits) { const p = this.p, n = 2 ** bits - 1; return Math.round(Math.max(0, Math.min(1, v / p.vdd)) * n) / n * p.vdd; }
+  /** Text of a program with loop() and, if wanted, setup(). Everything it can touch: readADC([channel]), writeDAC([channel,] volts), readInput, print, micros. */
+  load(code) { this.code = code; this.reset(); return this.error; }
+  start() {
+    this.user = null; if (!this.code) return; const say = (...a) => { this.log.push(a.map(x => typeof x === 'number' ? +x.toFixed(4) : String(x)).join(' ')); if (this.log.length > 200) this.log.shift(); };
+    const chan = (i, n, f) => { if (!Number.isInteger(i) || i < 0 || i >= n) throw new Error(n > 1 ? tx`${f}: kanal 0 ile ${n - 1} arasında olmalı` : tx`${f}: bu çipte yalnızca 0 numaralı kanal var`); return i; };
+    const adc = (i = 0) => { chan(i, this.ns, 'readADC'); const v = this.vts[i] + (this.p.noise ? this.noise(i) * this.gauss() : 0); const a = this.mine.adc; if (a) { /* the first reading of a call was taken while time went on, see run(); further ones, and those in setup(), sample again while the chip stands still */ if (!this.took[i]) { a[i].open = false; const w = flat(v); this.guard('adc', () => a[i].run(2 * DT * 1e-6, w)); } this.took[i] = false; this.held[i] = a[i].out; } else this.held[i] += (v - this.held[i]) * acquired(this.p.rs); return this.quant(this.held[i], this.p.abits); }, dac = (...a) => { const i = a.length > 1 ? chan(a[0], this.nh, 'writeDAC') : 0, v = +a[a.length > 1 ? 1 : 0]; if (!Number.isFinite(v)) throw new Error(tx`writeDAC: sayı bekleniyor`); const m = this.mine.dac, n = 2 ** (m?.bits ?? this.p.dbits) - 1, code = Math.round(Math.max(0, Math.min(1, v / this.p.vdd)) * n); this.nexts[i] = { v: code / n * this.p.vdd, code, at: this.t + this.p.delay }; };
+    try { this.user = new Function('readADC', 'writeDAC', 'readInput', 'print', 'micros', '"use strict";\n' + this.code + '\n;return { setup: typeof setup === "function" ? setup : null, loop: typeof loop === "function" ? loop : null };')(adc, dac, () => this.p.input, say, () => this.t); if (!this.user.loop) throw new Error(tx`loop() işlevi yok`); this.user.setup?.(); } catch (e) { this.fail(e); }
+  }
+  fail(e) { const l = /<anonymous>:(\d+)/.exec(e?.stack ?? ''); this.error = (l && !(e instanceof SyntaxError) ? tx`satır ${Math.max(1, l[1] - 3)}` + ': ' : '') + (e instanceof SyntaxError ? tx`Kod okunamadı, bir ayraç veya işaret eksik olabilir:` + ' ' : '') + (e?.message ?? String(e)); this.user = null; }
+  /** Goes on for `us` microseconds; returns one record per call of the program. */
+  run(us) {
+    this.measure(); const p = this.p, dt = DT, s = DT * 1e-6, kh = 1 - Math.exp(-dt / p.tau), kn = Math.exp(-dt * 2 * Math.PI * p.bw), kt = 1 - kn, km = this.mix?.tau.map(r => r.map(t => 1 - Math.exp(-dt / Math.max(t, 1e-3)))), o = [];
+    for (let n = Math.round(us / dt); n > 0; n--) {
+      if (this.tick <= 0) { this.band = this.sum(); this.fresh(); this.tick += Math.max(1, Math.round(p.period / dt)); if (this.user) try { this.user.loop(); } catch (e) { this.fail(e); } o.push(this.state()); }
+      this.tick--; for (let i = 0; i < this.nh; i++) { const q = this.nexts[i]; if (q && this.t >= q.at - 1e-9) { this.codes[i] = q.code; if (this.mine.dac) this.mine.dac[i].put(q.code); else this.vhs[i] = q.v; this.nexts[i] = null; } }
+      this.t += dt; for (let i = 0; i < this.nh; i++) { let w = flat(this.vhs[i]); if (this.mine.dac) { w = this.guard('dac', () => this.mine.dac[i].run(s)) ?? w; this.vhs[i] = w.v.at(-1); } this.see('dac', i, w); if (this.mine.drv) w = this.guard('drv', () => this.mine.drv[i].run(s, w)) ?? flat(this.drive(this.vhs[i])); else w = { t: w.t, v: w.v.map(v => this.drive(v)) }; this.heads[i] = w.v.at(-1); this.see('volts', i, w); const v2 = square(w); this.mean[i] += v2; this.heats[i] += (v2 / p.rh * p.rth - this.heats[i]) * kh; } this.beats++; const was = this.mine.tia && [...this.curs]; if (this.mix) for (let i = 0; i < this.nh; i++) for (let j = 0; j < this.nh; j++) this.warm[i][j] += (this.heats[j] - this.warm[i][j]) * km[i][j]; this.optics(dt);
+      if (this.det.tau) { const ks = 1 - Math.exp(-dt / this.det.tau); for (let i = 0; i < this.ns; i++) { this.sigs[i] += (this.lights[i] - this.sigs[i]) * ks; this.curs[i] = this.sigs[i] + this.det.dark; } }
+      for (let i = 0; i < this.ns; i++) { let w = this.mine.tia && this.guard('tia', () => this.mine.tia[i].run(s, ramp(was[i], this.curs[i]))); w ||= ramp(this.vts[i], this.vts[i] + (this.target(i) - this.vts[i]) * kt); this.vts[i] = w.v.at(-1); this.see('adc', i, w); if (this.mine.adc) { const n = this.hiss[i], a = this.mine.adc[i]; this.hiss[i] = p.noise ? n * kn + this.noise(i) * Math.sqrt(1 - kn * kn) * this.gauss() : 0; const m = this.hiss[i]; a.open = this.tick >= 2; this.took[i] = true; this.guard('adc', () => a.run(s, { t: w.t, v: w.v.map((v, j) => v + n + (m - n) * w.t[j]) })); } }
+    }
+    return o;
+  }
+  state() { return { t: this.t, adc: this.vt, dac: this.vh, heat: this.heat, amb: this.p.amb, drop: this.out.drop, thru: this.out.thru, gain: this.out.gain, phi: this.phi, cur: this.cur, adcs: [...this.vts], dacs: [...this.vhs], volts: [...this.heads], codes: [...this.codes], bad: this.bad, band: this.band, heats: [...this.heats], phis: [...this.phis], near: this.mix ? this.mix.len.map((r, i) => r.reduce((t, l, j) => t + (i === j ? 0 : this.p.leak * phasePerK(l, this.p.lam, this.p.dndt) * this.warm[i][j]), 0)) : null, curs: [...this.curs], powers: this.out.power ?? [this.out.drop], into: this.out.into ?? null, by: this.out.by ?? null, rest: this.out.rest ?? null, own: this.resp.inner && this.p.self ? seen(this.own, this.p) : null, owns: this.resp.ring && this.p.self ? this.owns.map(s => seen(s, this.p)) : null }; }
+}
