@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>GPU = CPU</title><pre id="o">…</pre><script type="module">
+import { coupler } from '../src/device.js'; import { setup, cpu, fresh, readout } from '../src/flat.js'; import { device, Flat } from './gpu.js';
+const say = t => { document.getElementById('o').textContent += '\n' + t; }, q = new URLSearchParams(location.search), dev = await device(), rest = () => new Promise(r => setTimeout(r)); dev.lost.then(e => say('device lost: ' + e.message));
+// ?k=0.5&dx=0.025 : one coupler to the steady state; without parameters: 1000 steps on both, field against field
+if (q.has('k')) { const k = +q.get('k'), dx = +q.get('dx'), g = setup(fresh(coupler(k)), { dx }), s = new Flat(dev, g), t0 = performance.now(); while (s.n < g.steps) { s.run(Math.min(40, g.steps - s.n)); await dev.queue.onSubmittedWorkDone(); await rest(); }
+  const sec = (performance.now() - t0) / 1000, h0 = await s.field(); s.run(g.per / 4); const r = readout(g, h0, await s.field()); say(`k ${k} dx ${dx}: through ${(100 * r.top).toFixed(2)} across ${(100 * r.bottom).toFixed(2)} back ${(100 * r.backTop).toFixed(3)} | ${sec.toFixed(1)} s, ${(g.N * g.steps / sec / 1e9).toFixed(2)} Gcell/s`); }
+else { const g = setup(fresh(coupler(0.5)), { dx: 0.04 }), a = cpu(g), b = new Flat(dev, g), n = 1000; while (b.n < n) { a.run(20); b.run(20); await rest(); } const h = await b.field(); let m = 0, t = 0; for (let k = 0; k < h.length; k++) { m = Math.max(m, Math.abs(h[k] - a.H[k])); t = Math.max(t, Math.abs(a.H[k])); } say(`${n} steps: largest field ${t.toFixed(3)}, largest difference ${m.toExponential(1)}`); }
+say('done');
+</script>
