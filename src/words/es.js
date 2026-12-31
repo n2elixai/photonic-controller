@@ -229,6 +229,7 @@ export default {
   "ısıtıcı ve işlemci {0} kat yavaşlatıldı": "calentador y procesador ralentizados {0} veces",
   "ışığın dalgası çok daha fazla yavaşlatıldı": "la onda de luz se ralentizó mucho más",
   "sürükle: döndür, Shift + sürükle: kaydır, teker: yakınlaş": "arrastrar: girar, Shift + arrastrar: mover, rueda: zoom",
+  "sürükle: döndür, iki parmak: kaydır ve yakınlaş": "arrastrar: girar, dos dedos: mover y hacer zoom",
   "canli-cip-halka": "live-chip-ring",
   "canli-cip-mach-zehnder": "live-chip-mach-zehnder",
   "canli-cip-ag": "live-chip-network",

@@ -229,6 +229,7 @@ export default {
   "ısıtıcı ve işlemci {0} kat yavaşlatıldı": "ヒーターとプロセッサは {0} 倍のスローモーション",
   "ışığın dalgası çok daha fazla yavaşlatıldı": "光の波はさらに大幅に減速",
   "sürükle: döndür, Shift + sürükle: kaydır, teker: yakınlaş": "ドラッグ：回転、Shift + ドラッグ：移動、ホイール：拡大縮小",
+  "sürükle: döndür, iki parmak: kaydır ve yakınlaş": "ドラッグ：回転、二本指：移動と拡大縮小",
   "canli-cip-halka": "live-chip-ring",
   "canli-cip-mach-zehnder": "live-chip-mach-zehnder",
   "canli-cip-ag": "live-chip-network",

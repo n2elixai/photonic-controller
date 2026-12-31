@@ -229,6 +229,7 @@ export default {
   "ısıtıcı ve işlemci {0} kat yavaşlatıldı": "হিটার ও প্রসেসর {0} গুণ ধীর করা হয়েছে",
   "ışığın dalgası çok daha fazla yavaşlatıldı": "আলোর তরঙ্গ আরও অনেক বেশি ধীর করা হয়েছে",
   "sürükle: döndür, Shift + sürükle: kaydır, teker: yakınlaş": "টানুন: ঘোরান, Shift + টানুন: সরান, হুইল: জুম",
+  "sürükle: döndür, iki parmak: kaydır ve yakınlaş": "টানুন: ঘোরান, দুই আঙুল: সরান ও জুম",
   "canli-cip-halka": "live-chip-ring",
   "canli-cip-mach-zehnder": "live-chip-mach-zehnder",
   "canli-cip-ag": "live-chip-network",
