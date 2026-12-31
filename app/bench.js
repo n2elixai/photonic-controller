@@ -1,5 +1,5 @@
 // Panel below the chip: circuits of the electronics (src/electronics.js), and the processor with its text and its blocks (src/blocks.js).
-import { tia, sar, ladder, driver, ceiling, codeOf, cf, PARTS } from '../src/electronics.js'; import { Bed, ready } from '../src/free.js'; import { Board } from './draw.js'; import { DRAW } from '../src/schematic.js'; import { compile, make, say, fields, field, clean, SAMPLE, KIND_NAMES, OPS } from '../src/blocks.js'; import { tx, num, loc } from '../src/lang.js'; import { LIMITS } from '../src/loop.js';
+import { tia, sar, ladder, driver, ceiling, codeOf, cf, PARTS } from '../src/electronics.js'; import { Bed, ready } from '../src/free.js'; import { Board } from './draw.js'; import { DRAW } from '../src/schematic.js'; import { compile, make, say, fields, field, clean, SAMPLE, KIND_NAMES, OPS } from '../src/blocks.js'; import { tx, num, loc } from '../src/lang.js'; import { LIMITS } from '../src/loop.js'; import { small } from './shared.js';
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), el = id => document.getElementById('l-' + id);
 /** api: p settings, st() state of the chip, set(name, value), put(text) text of the program, own(kind) / change(kind, circuit) circuits drawn by the user, run(), stopped(), get / keep(blocks), names. */
 export class Bench {
@@ -16,7 +16,7 @@ export class Bench {
   bits() { return this.api.own('dac')?.parts.filter(q => q.t === 'bit').length ?? this.api.p.dbits; }
   tops() { const e = this.tab !== 'cpu' && this.editing; el('edit').hidden = this.tab === 'cpu'; el('edit').setAttribute('aria-pressed', e); el('edit').disabled = !!this.api.own(this.tab); el('tools').hidden = !e; el('circuit').classList.toggle('editing', e); el('bnote').textContent = this.note(); }
   sheet() { if (!this.editing) return; const p = this.api.p, k = this.tab; this.spot = null; this.bed = null; this.board.show(k, this.api.own(k) ?? ready(k, p), { ready: () => ready(k, p), p: () => p, vdd: () => num(k === 'drv' ? p.vs : p.vdd, 1) + ' V', input: k === 'tia' ? tx`Işık` : tx`giriş`, output: tx`çıkış` }); }
-  open(tab, ch) { if (ch !== undefined) this.ch = ch; const was = this.box.hidden; this.tab = tab; this.box.hidden = false; this.paint(); if (was) this.api.sized(); }
+  open(tab, ch) { if (ch !== undefined) this.ch = ch; const was = this.box.hidden; this.tab = tab; this.box.hidden = false; this.paint(); if (was) this.api.sized(); if (small.matches) this.box.scrollIntoView(); }
   close() { this.tab = null; this.box.hidden = true; this.press(); this.api.sized(); }
   press() { for (const b of el('parts').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === this.tab); }
   /** Another chip or another language. */
