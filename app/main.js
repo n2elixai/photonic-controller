@@ -28,7 +28,7 @@ function schematic() {
 }
 const FIELDS = { wg: [['L', 'µm']], coupler: [['k', '%']], phase: [['phi', '°']], laser: [['lam', 'nm']], ring: [['R', 'µm'], ['k1', '%'], ['k2', '%'], ['phi', '°']] };
 function form() { $('params').innerHTML = circuit.comps.flatMap(c => (FIELDS[c.type] ?? []).map(([k, u]) => `<label><span>${c.id} ${{ L: tx`uzunluk`, k: tx`karşı kol`, phi: tx`faz`, lam: tx`dalga boyu`, R: tx`yarıçap`, k1: tx`üst kuplaj`, k2: tx`alt kuplaj` }[k]}</span><input type="number" step="any" data-c="${c.id}" data-k="${k}" value="${+(+c.params[k]).toFixed(4)}"><span>${u}</span></label>`)).join(''); }
-$('params').addEventListener('change', e => { const c = circuit.comps.find(q => q.id === e.target.dataset.c), d = P[c.type].params.find(q => q.key === e.target.dataset.k), v = parseFloat(e.target.value); if (Number.isFinite(v)) c.params[d.key] = Math.min(d.max, Math.max(d.min, v)); if (d.key === 'L') c.params.L = Math.min(5000, c.params.L); form(); rebuild(true); });
+$('params').addEventListener('change', e => { const c = circuit.comps.find(q => q.id === e.target.dataset.c), d = P[c.type].params.find(q => q.key === e.target.dataset.k), v = parseFloat(e.target.value); if (Number.isFinite(v)) c.params[d.key] = Math.min(d.max, Math.max(d.min, v)); if (d.key === 'L') c.params.L = Math.min(5000, c.params.L); form(); rebuild(true); if (tab === 'lens') startLens(); });
 
 function rebuild(keep) {
   schematic(); lens.key = null; try { lay = place(circuit); } catch (e) { if (!(e instanceof LayoutError)) throw e; lay = null; $('error').textContent = e.message; }
